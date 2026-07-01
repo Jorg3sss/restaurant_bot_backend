@@ -1,0 +1,39 @@
+### Archivo de pruebas para VS Code (Extensión "REST Client")
+### Reemplaza {id} por un ID válido de tu base de datos antes de probar
+@baseUrl = http://localhost:3001/api/pedidos
+@pedidoId = f0000000-0000-0000-0000-000000000001
+
+### 1. Obtener todos los pedidos del día
+GET {{baseUrl}}
+Accept: application/json
+
+###
+
+### 2. Obtener un pedido específico (getOne)
+GET {{baseUrl}}/{{pedidoId}}
+Accept: application/json
+
+###
+
+### 3. Actualizar estado y tipo de un pedido (PATCH dinámico)
+PATCH {{baseUrl}}/{{pedidoId}}
+Content-Type: application/json
+
+{
+  "estado": "entregado",
+  "tipo": "delivery"
+}
+
+###
+
+### 4. Eliminar un pedido
+DELETE {{baseUrl}}/{{pedidoId}}
+Accept: application/json
+
+###
+
+### 5. Probar Server-Sent Events (SSE)
+# Nota: SSE se queda "colgado" escuchando eventos, 
+# puedes cancelarlo manualmente en VS Code.
+GET {{baseUrl}}/stream
+Accept: text/event-stream

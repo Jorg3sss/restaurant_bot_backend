@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Prueba de Cocina (SSE)</title>
+  <style>
+    body { font-family: sans-serif; padding: 20px; background: #f4f4f4; }
+    .card { background: white; padding: 15px; border-radius: 8px; margin-bottom: 10px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+    .status { font-weight: bold; padding: 5px 10px; border-radius: 4px; display: inline-block; margin-bottom: 10px; }
+    .pendiente { background: #ffeeba; color: #856404; }
+    .en_preparacion { background: #b8daff; color: #004085; }
+    .entregado { background: #c3e6cb; color: #155724; }
+    .cancelado { background: #f5c6cb; color: #721c24; }
+    button { margin-top: 5px; cursor: pointer; padding: 5px 10px; border: none; border-radius: 4px; color: white; margin-right: 5px;}
+    .btn-info { background: #17a2b8; }
+    .btn-danger { background: #dc3545; }
+    .btn-success { background: #28a745; }
+    .btn-warning { background: #ffc107; color: black; }
+    .btn-secondary { background: #6c757d; }
+    #log { background: #222; color: #0f0; padding: 10px; height: 150px; overflow-y: auto; font-family: monospace; font-size: 12px; margin-bottom: 15px;}
+    
+    dialog { border-radius: 8px; border: 1px solid #ccc; box-shadow: 0 4px 6px rgba(0,0,0,0.1); width: 80%; max-width: 600px; padding: 20px;}
+    dialog::backdrop { background: rgba(0,0,0,0.5); }
+    pre { background: #f8f9fa; padding: 10px; border-radius: 4px; overflow-x: auto; }
+  </style>
+</head>
+<body>
+
+  <h1>Pantalla de Cocina (Prueba Local SSE)</h1>
+  <div id="log">Logs de conexión en tiempo real...<br></div>
+  
+  <h2>Pedidos del Día</h2>
+  <div id="pedidos-container">Cargando pedidos...</div>
+
+  <!-- Diálogo Modal para mostrar getOne -->
+  <dialog id="pedido-modal">
+    <h3>Detalles del Pedido (getOne)</h3>
+    <pre id="modal-content"></pre>
+    <div style="margin-top: 15px;">
+      <input type="text" id="update-estado" placeholder="Nuevo estado (ej. cancelado)" />
+      <button class="btn-warning" onclick="submitUpdate()">Actualizar Pedido</button>
+      <button class="btn-secondary" onclick="document.getElementById('pedido-modal').close()">Cerrar</button>
+    </div>
+  </dialog>
+
+  <script>
+    const logEl = document.getElementById('log');
+    const container = document.getElementById('pedidos-container');
+    const modal = document.getElementById('pedido-modal');
+    const modalContent = document.getElementById('modal-content');
+    let pedidosCache = [];
+    let currentPedidoId = null;
+
+    function log(msg) {
+      logEl.innerHTML += `${new Date().toLocaleTimeString()} - ${msg}<br>`;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    // 1. Obtener pedidos iniciales
+    async function loadPedidos() {
+      try {
+        const res = await fetch('/api/pedidos');
+        const json = await res.json();
+        if (json.ok) {
+          pedidosCache = json.data;
+          renderPedidos();
+          log('Pedidos iniciales cargados.');
+        }
+      } catch (err) {
+        log('Error cargando pedidos: ' + err.message);
+      }
+    }
+
+    function renderPedidos() {
+      container.innerHTML = '';
+      if (pedidosCache.length === 0) {
+        container.innerHTML = '<p>No hay pedidos hoy.</p>';
+        return;
+      }
+      
+      pedidosCache.forEach(p => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.id = `card-${p.id}`;
+        div.innerHTML = `
+          <h3>Pedido #${p.numero_pedido || p.id.split('-')[0]} - 
+            <span class="status ${p.estado}">${p.estado.toUpperCase()}</span>
+          </h3>
+          <p><strong>Cliente:</strong> ${p.cliente_nombre || 'Sin nombre'} (${p.cliente_telefono})</p>
+          <p><strong>Tipo:</strong> ${p.tipo} | <strong>Total:</strong> $${p.total}</p>
+          <ul>
+            ${p.productos.map(prod => `<li>${prod.cantidad}x ${prod.nombre} <i>(${prod.notas || ''})</i></li>`).join('')}
+          </ul>
+          
+          <hr style="border-top: 1px solid #eee; margin: 10px 0;">
+          
+          <!-- Botones de Acción -->
+          <button class="btn-info" onclick="getOne('${p.id}')">👁️ Ver JSON (getOne)</button>
+          
+          ${p.estado === 'pendiente' ? `<button class="btn-warning" onclick="updateStatus('${p.id}', 'en_preparacion')">Pasar a Preparación</button>` : ''}
+          ${p.estado === 'en_preparacion' ? `<button class="btn-success" onclick="updateStatus('${p.id}', 'entregado')">Marcar Entregado</button>` : ''}
+          
+          <button class="btn-danger" onclick="deletePedido('${p.id}')">🗑️ Eliminar Pedido</button>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    // 2. Conectar a SSE
+    const evtSource = new EventSource('/api/pedidos/stream');
+    evtSource.addEventListener('pedido_actualizado', function(e) {
+      const updatedPedido = JSON.parse(e.data);
+      log(`SSE: pedido_actualizado (ID: ${updatedPedido.id}, Estado: ${updatedPedido.estado})`);
+      
+      const index = pedidosCache.findIndex(p => p.id === updatedPedido.id);
+      if (index !== -1) {
+        pedidosCache[index].estado = updatedPedido.estado;
+        pedidosCache[index].updated_at = updatedPedido.updated_at;
+        renderPedidos();
+      }
+    });
+
+    evtSource.addEventListener('pedido_eliminado', function(e) {
+      const deletedId = JSON.parse(e.data);
+      log(`SSE: pedido_eliminado (ID: ${deletedId})`);
+      pedidosCache = pedidosCache.filter(p => p.id !== deletedId);
+      renderPedidos();
+    });
+
+    evtSource.onerror = function() { log('Error en conexión SSE. Reconectando...'); };
+
+    // 3. Funciones de la API
+    async function getOne(id) {
+      try {
+        currentPedidoId = id;
+        const res = await fetch(`/api/pedidos/${id}`);
+        const json = await res.json();
+        if (json.ok) {
+          modalContent.textContent = JSON.stringify(json.data, null, 2);
+          document.getElementById('update-estado').value = json.data.estado;
+          modal.showModal();
+        } else {
+          alert('Error: ' + json.error);
+        }
+      } catch (err) {
+        alert('Error al obtener pedido');
+      }
+    }
+
+    async function submitUpdate() {
+      const nuevoEstado = document.getElementById('update-estado').value;
+      if (!currentPedidoId || !nuevoEstado) return;
+      
+      try {
+        const res = await fetch(`/api/pedidos/${currentPedidoId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ estado: nuevoEstado })
+        });
+        const json = await res.json();
+        if (json.ok) {
+          modal.close();
+        } else {
+          alert('Error: ' + json.error);
+        }
+      } catch (err) {
+        alert('Error al actualizar pedido');
+      }
+    }
+
+    async function updateStatus(id, nuevoEstado) {
+      try {
+        const res = await fetch(`/api/pedidos/${id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ estado: nuevoEstado })
+        });
+        const json = await res.json();
+        if (!json.ok) alert('Error: ' + json.error);
+      } catch (err) { alert('Error de red al actualizar estado'); }
+    }
+
+    async function deletePedido(id) {
+      if (!confirm('¿Estás seguro de que quieres eliminar este pedido de la BD?')) return;
+      try {
+        const res = await fetch(`/api/pedidos/${id}`, { method: 'DELETE' });
+        const json = await res.json();
+        if (!json.ok) alert('Error: ' + json.error);
+      } catch (err) { alert('Error al eliminar'); }
+    }
+
+    loadPedidos();
+  </script>
+</body>
+</html>
