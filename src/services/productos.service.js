@@ -1,0 +1,189 @@
+const prisma = require('../lib/prisma');
+
+class ProductosService {
+  /**
+   * Verifica si un producto está disponible en el restaurante por nombre.
+   */
+  async verificarDisponibilidadProducto(restauranteId, nombreProducto) {
+    const productoDb = await prisma.producto.findFirst({
+      where: {
+        restaurante_id: restauranteId,
+        nombre: {
+          equals: nombreProducto,
+          mode: 'insensitive'
+        },
+        activo: true
+      }
+    });
+
+    if (!productoDb) {
+      throw new Error(`Producto no disponible o no encontrado: ${nombreProducto}`);
+    }
+
+    return productoDb;
+  }
+
+  /**
+   * Verifica si un modificador (extra) está disponible para un producto específico.
+   */
+  async verificarDisponibilidadModificador(productoId, nombreModificador) {
+    const modificadorDb = await prisma.producto_modificador.findFirst({
+      where: {
+        producto_id: productoId,
+        nombre: {
+          equals: nombreModificador,
+          mode: 'insensitive'
+        },
+        activo: true
+      }
+    });
+
+    if (!modificadorDb) {
+      console.warn(`Modificador no encontrado o inactivo: ${nombreModificador}`);
+      return null;
+    }
+
+    return modificadorDb;
+  }
+
+  /**
+   * Resuelve los UUIDs y precios a partir de los nombres enviados por la IA.
+   * Utiliza las funciones de disponibilidad para calcular subtotales.
+   * NOTA: modIA.cantidad = cantidad del extra POR UNIDAD del producto.
+   */
+  async procesarProductosDelPedido(restauranteId, productosIA) {
+    // Validar que no vengan más de 50 productos (protección contra abuso)
+    if (productosIA.length > 50) {
+      throw new Error('El pedido no puede tener más de 50 productos.');
+    }
+
+    const productosValidados = [];
+    let subtotalGeneral = 0;
+
+    for (const prodIA of productosIA) {
+      // Validar cantidad positiva
+      if (!prodIA.cantidad || prodIA.cantidad <= 0) {
+        throw new Error(`Cantidad inválida para el producto: ${prodIA.nombre}`);
+      }
+
+      // 1. Verificar disponibilidad del producto
+      const productoDb = await this.verificarDisponibilidadProducto(restauranteId, prodIA.nombre);
+
+      let precioUnitario = parseFloat(productoDb.precio);
+      let subtotalLinea = precioUnitario * prodIA.cantidad;
+      let totalModificadores = 0;
+      const modificadoresProcesados = [];
+
+      // 2. Procesar modificadores
+      if (prodIA.modificadores && prodIA.modificadores.length > 0) {
+        for (const modIA of prodIA.modificadores) {
+          // Validar cantidad del modificador
+          if (!modIA.cantidad || modIA.cantidad <= 0) {
+            continue; // Ignorar extras con cantidad inválida
+          }
+
+          const modificadorDb = await this.verificarDisponibilidadModificador(productoDb.id, modIA.nombre);
+
+          if (!modificadorDb) {
+            continue; // Ignorar si no existe o no está activo
+          }
+
+          const precioAdicional = parseFloat(modificadorDb.precio_adicional);
+          // modIA.cantidad es la cantidad del extra POR UNIDAD del producto
+          totalModificadores += precioAdicional * modIA.cantidad;
+
+          modificadoresProcesados.push({
+            producto_modificador_id: modificadorDb.id,
+            nombre_historico: modificadorDb.nombre,
+            precio_cobrado: precioAdicional,
+            cantidad: modIA.cantidad
+          });
+        }
+      }
+
+      // Subtotal = (precioProducto + sumModificadores) * cantidadProducto
+      const subtotalTotalLinea = (precioUnitario + totalModificadores) * prodIA.cantidad;
+      subtotalGeneral += subtotalTotalLinea;
+
+      productosValidados.push({
+        producto_id: productoDb.id,
+        nombre: productoDb.nombre,
+        cantidad: prodIA.cantidad,
+        precio_unitario: precioUnitario,
+        subtotal: subtotalTotalLinea,
+        notas: prodIA.notas || null,
+        modificadores: modificadoresProcesados
+      });
+    }
+
+    return {
+      productos: productosValidados,
+      subtotalGeneral
+    };
+  }
+
+  /**
+   * Devuelve todos los productos activos agrupados por categoría.
+   * Útil para inyectar el menú al system prompt de la IA.
+   */
+  async obtenerMenuCompleto(restauranteId) {
+    const categorias = await prisma.categoria.findMany({
+      where: {
+        restaurante_id: restauranteId,
+        activo: true
+      },
+      include: {
+        producto: {
+          where: { activo: true },
+          include: {
+            producto_modificador: {
+              where: { activo: true }
+            }
+          },
+          orderBy: { nombre: 'asc' }
+        }
+      },
+      orderBy: { orden: 'asc' }
+    });
+
+    return categorias;
+  }
+
+  /**
+   * Lista de productos con activo = false.
+   * Necesario para la variable `productos_no_disponibles` del AI Agent.
+   */
+  async obtenerProductosNoDisponibles(restauranteId) {
+    return await prisma.producto.findMany({
+      where: {
+        restaurante_id: restauranteId,
+        activo: false
+      },
+      select: {
+        id: true,
+        nombre: true,
+        categoria: { select: { nombre: true } }
+      }
+    });
+  }
+
+  /**
+   * Cambia el estado activo/inactivo de un producto. Para el panel admin.
+   */
+  async toggleDisponibilidad(productoId) {
+    const producto = await prisma.producto.findUnique({
+      where: { id: productoId }
+    });
+
+    if (!producto) {
+      throw new Error(`Producto no encontrado: ${productoId}`);
+    }
+
+    return await prisma.producto.update({
+      where: { id: productoId },
+      data: { activo: !producto.activo, updated_at: new Date() }
+    });
+  }
+}
+
+module.exports = new ProductosService();
