@@ -1,4 +1,4 @@
-require('dotenv').config();
+// require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 
@@ -12,11 +12,16 @@ app.use(express.static('public')); // Para servir archivos estáticos (ej. tests
 
 // Routes
 const pedidosRoutes = require('./routes/pedidos.routes');
+const menuRoutes = require('./routes/menu.routes');
+const reservasRoutes = require('./routes/reservas.routes');
 const sseService = require('./services/sse.service');
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
 app.use('/api/pedidos', pedidosRoutes);
+app.use('/api/menu', menuRoutes);
+app.use('/api/productos', menuRoutes); // Reutilizamos el router para las sub-rutas de productos
+app.use('/api/reservas', reservasRoutes);
 
 // Internal route for n8n microservice notification
 app.post('/api/internal/webhook-notify', async (req, res) => {
@@ -60,6 +65,13 @@ app.use((err, req, res, next) => {
 });
 
 // Start server
-app.listen(PORT, () => {
+app.listen(PORT, (err) => {
+  if (err) {
+    console.error(`Error al iniciar: El puerto ${PORT} podría estar en uso.`);
+    process.exit(1);
+  }
   console.log(`Backend de cocina corriendo en http://localhost:${PORT}`);
+}).on('error', (err) => {
+  console.error(`Error en el servidor: ${err.message}`);
+  process.exit(1);
 });

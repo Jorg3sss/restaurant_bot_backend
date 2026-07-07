@@ -184,6 +184,32 @@ class ProductosService {
       data: { activo: !producto.activo, updated_at: new Date() }
     });
   }
+
+  /**
+   * Obtiene la información detallada de un producto específico (ingredientes, precios, etc.)
+   * Puede buscar por ID o por coincidencia parcial del nombre.
+   */
+  async obtenerInformacionProducto(restauranteId, query) {
+    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(query);
+
+    const where = { restaurante_id: restauranteId };
+    
+    if (isUUID) {
+      where.id = query;
+    } else {
+      where.nombre = { contains: query, mode: 'insensitive' };
+    }
+
+    const producto = await prisma.producto.findFirst({
+      where,
+      include: {
+        categoria: { select: { nombre: true } },
+        producto_modificador: { where: { activo: true } }
+      }
+    });
+
+    return producto;
+  }
 }
 
 module.exports = new ProductosService();

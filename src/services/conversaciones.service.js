@@ -155,6 +155,35 @@ class ConversacionesService {
       }
     });
   }
+  /**
+   * Busca un solo mensaje dentro de una conversación específica.
+   * Permite filtrar por fecha, rango de fechas, texto en el resumen y remitente.
+   */
+  async buscarMensaje(conversacionId, filtros = {}) {
+    const where = { conversacion_id: conversacionId };
+
+    if (filtros.fechaInicio || filtros.fechaFin) {
+      where.created_at = {};
+      if (filtros.fechaInicio) where.created_at.gte = new Date(filtros.fechaInicio);
+      if (filtros.fechaFin) where.created_at.lte = new Date(filtros.fechaFin);
+    }
+
+    if (filtros.texto) {
+      where.resumen = {
+        contains: filtros.texto,
+        mode: 'insensitive'
+      };
+    }
+
+    if (filtros.remitente) {
+      where.remitente = filtros.remitente;
+    }
+
+    return await prisma.mensaje.findFirst({
+      where,
+      orderBy: { created_at: 'desc' } // Traer el más reciente que coincida
+    });
+  }
 }
 
 module.exports = new ConversacionesService();

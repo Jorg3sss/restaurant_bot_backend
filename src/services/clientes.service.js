@@ -147,9 +147,9 @@ class ClientesService {
         cliente_id: clienteId,
         direccion: data.direccion,
         referencias: data.referencias || null,
-        latitude: data.latitude || null,
-        longitude: data.longitude || null,
-        alias: data.alias || null,
+        latitude: data.latitude != null ? String(data.latitude) : null,
+        longitude: data.longitude != null ? String(data.longitude) : null,
+        alias: data.alias || 'Casa',
         predeterminada: data.predeterminada || false
       }
     });

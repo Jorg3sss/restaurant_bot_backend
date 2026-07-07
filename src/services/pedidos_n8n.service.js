@@ -223,6 +223,109 @@ class PedidosN8nService {
       orderBy: { created_at: 'desc' }
     });
   }
+
+  /**
+   * Actualiza un pedido (por si el cliente decide cambiar algo vía WhatsApp)
+   */
+  async actualizarPedidoDesdeWebhook(pedidoId, payload) {
+    // 1. Verificamos que el pedido exista
+    const pedido = await prisma.pedido.findUnique({
+      where: { id: pedidoId },
+      include: { pedido_detalle: true }
+    });
+
+    if (!pedido) {
+      const err = new Error(`Pedido no encontrado: ${pedidoId}`);
+      err.code = 'RECURSO_NO_ENCONTRADO';
+      throw err;
+    }
+
+    // 2. Regla de negocio: solo pedidos pendientes (o confirmados según reglas, aquí usamos pendiente)
+    if (pedido.estado !== 'pendiente' && pedido.estado !== 'confirmado') {
+      const err = new Error('Solo se pueden modificar pedidos en estado pendiente o confirmado');
+      err.code = 'TRANSICION_INVALIDA';
+      throw err;
+    }
+
+    const { datos } = payload;
+    if (!datos) {
+      throw new Error('Falta el objeto datos en el payload');
+    }
+
+    // Preparar lo que se va a actualizar
+    const updateData = {};
+    if (datos.tipo && TIPOS_VALIDOS.includes(datos.tipo)) updateData.tipo = datos.tipo;
+    if (datos.metodo_pago && METODOS_PAGO_VALIDOS.includes(datos.metodo_pago)) updateData.metodo_pago = datos.metodo_pago;
+
+    return await prisma.$transaction(async (tx) => {
+      let subtotalGeneral = pedido.subtotal;
+      let costoEnvio = pedido.costo_envio;
+
+      // Si cambió el tipo de pedido, recalcular costo de envío
+      const nuevoTipo = updateData.tipo || pedido.tipo;
+      if (nuevoTipo === 'delivery') {
+        costoEnvio = 25.00; // Podría venir de config
+        updateData.costo_envio = costoEnvio;
+      } else if (nuevoTipo === 'recoger') {
+        costoEnvio = 0.00;
+        updateData.costo_envio = costoEnvio;
+      }
+
+      // Si vienen nuevos productos, reemplazamos todos los detalles anteriores
+      if (datos.productos && datos.productos.length > 0) {
+        const { productos: productosValidados, subtotalGeneral: nuevoSubtotal } = await productosService.procesarProductosDelPedido(
+          pedido.restaurante_id,
+          datos.productos
+        );
+        subtotalGeneral = nuevoSubtotal;
+        updateData.subtotal = subtotalGeneral;
+
+        // Borrar todos los detalles (en cascada borrará los modificadores)
+        await tx.pedido_detalle.deleteMany({
+          where: { pedido_id: pedidoId }
+        });
+
+        // Crear nuevos detalles
+        updateData.pedido_detalle = {
+          create: productosValidados.map(prod => ({
+            restaurante_id: pedido.restaurante_id,
+            producto_id: prod.producto_id,
+            cantidad: prod.cantidad,
+            precio_unitario: prod.precio_unitario,
+            subtotal: prod.subtotal,
+            notas: prod.notas,
+            pedido_detalle_modificador: {
+              create: prod.modificadores.map(mod => ({
+                restaurante_id: pedido.restaurante_id,
+                producto_modificador_id: mod.producto_modificador_id,
+                nombre_historico: mod.nombre_historico,
+                precio_cobrado: mod.precio_cobrado,
+                cantidad: mod.cantidad
+              }))
+            }
+          }))
+        };
+      }
+
+      updateData.total = Number(subtotalGeneral) + Number(costoEnvio);
+      updateData.updated_at = new Date();
+
+      return await tx.pedido.update({
+        where: { id: pedidoId },
+        data: updateData,
+        include: {
+          cliente: true,
+          direccion: true,
+          pedido_detalle: {
+            include: {
+              producto: true,
+              pedido_detalle_modificador: true
+            }
+          }
+        }
+      });
+    });
+  }
 }
 
 module.exports = new PedidosN8nService();

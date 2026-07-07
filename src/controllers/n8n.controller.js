@@ -47,6 +47,35 @@ class N8nController {
       });
     }
   }
+
+  // PATCH /api/webhooks/pedidos/:id
+  async actualizarPedido(req, res) {
+    try {
+      const { id } = req.params;
+      const payload = req.body;
+
+      const pedidoActualizado = await pedidosN8nService.actualizarPedidoDesdeWebhook(id, payload);
+
+      // Notificar a la Cocina del cambio
+      try {
+        await axios.post('http://localhost:3001/api/internal/webhook-notify', {
+          tipo: 'NUEVO_PEDIDO', // Podemos usar un evento general para que recargue o uno nuevo
+          pedido_id: pedidoActualizado.id
+        });
+      } catch (notifyErr) {
+        console.error('⚠️ No se pudo notificar a la cocina', notifyErr.message);
+      }
+
+      return res.json({ ok: true, pedido: pedidoActualizado });
+    } catch (error) {
+      console.error('[Webhook N8N Update Error]', error.message);
+      return res.status(error.code === 'RECURSO_NO_ENCONTRADO' ? 404 : 400).json({
+        ok: false,
+        error: error.code || 'ERROR_ACTUALIZACION',
+        message: error.message
+      });
+    }
+  }
 }
 
 module.exports = new N8nController();
