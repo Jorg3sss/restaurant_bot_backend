@@ -111,13 +111,17 @@ class PedidosN8nService {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
 
-      // Usamos queryRaw con FOR UPDATE para bloquear la fila durante la transacción
+      // Bloqueamos la fila del restaurante para evitar condiciones de carrera al crear pedidos simultáneos
+      await tx.$queryRaw`
+        SELECT id FROM restaurante WHERE id = ${restaurante_id}::uuid FOR UPDATE
+      `;
+
+      // Obtenemos el número de pedido máximo de forma segura sin usar FOR UPDATE con funciones de agregación
       const resultado = await tx.$queryRaw`
         SELECT COALESCE(MAX(numero_pedido), 0) + 1 AS siguiente
         FROM pedido
         WHERE restaurante_id = ${restaurante_id}::uuid
           AND created_at >= ${today}
-        FOR UPDATE
       `;
       const numero_pedido = Number(resultado[0].siguiente);
 
