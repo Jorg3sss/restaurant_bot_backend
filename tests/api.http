@@ -8,11 +8,11 @@
 # Variables de Datos (Reemplaza con valores de tu Base de Datos)
 @restauranteId = a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
 @clienteId = 8e50cffd-1165-43e4-9555-2d749d32dbad
-@pedidoId = p0000000-0000-0000-0000-000000000001
+@pedidoId = c9985641-566b-4372-b3d3-9ae801d3a738
 @direccionId = d0000000-0000-0000-0000-000000000001
 @conversacionId = 7daaa1f4-0b43-4f6d-b902-c20c2c615aa7
 @reservaId = c9c96bd8-dd1f-47e0-aefc-439b6bef1dac
-@productoId = 79fd6b06-b1f1-4237-9e52-1578bac53a07
+@productoId = d0000000-0000-0000-0000-000000000007
 @telefonoCliente = /
 
 # ==============================================================================
@@ -85,7 +85,7 @@ Content-Type: application/json
 ###
 
 ### 1.10 Buscar información detallada de un producto por nombre o ID
-GET {{baseUrlKitchen}}/productos/buscar/{{restauranteId}}?q=Pizza
+GET {{baseUrlKitchen}}/productos/buscar/{{restauranteId}}?q=Papadzules
 Accept: application/json
 
 ###
@@ -127,15 +127,9 @@ Content-Type: application/json
     "referencias": "Portón rojo, frente al parque",
     "productos": [
       {
-        "nombre": "Pizza Margherita",
-        "cantidad": 2,
-        "notas": "Sin albahaca",
-        "modificadores": [
-          {
-            "nombre": "Extra Queso",
-            "cantidad": 1
-          }
-        ]
+        "nombre": "Sopa de Lima",
+        "cantidad": 1,
+        "notas": ""
       }
     ]
   }
