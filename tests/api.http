@@ -1,39 +1,295 @@
 ### Archivo de pruebas para VS Code (Extensión "REST Client")
-### Reemplaza {id} por un ID válido de tu base de datos antes de probar
-@baseUrl = http://localhost:3001/api/pedidos
-@pedidoId = f0000000-0000-0000-0000-000000000001
+### Reemplaza los IDs de prueba por UUIDs válidos de tu base de datos antes de realizar las peticiones.
 
-### 1. Obtener todos los pedidos del día
-GET {{baseUrl}}
+# Variables de Configuración de Servidores
+@baseUrlKitchen = http://localhost:3001/api
+@baseUrlN8n = http://localhost:3002/api/webhooks
+
+# Variables de Datos (Reemplaza con valores de tu Base de Datos)
+@restauranteId = a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11
+@clienteId = 8e50cffd-1165-43e4-9555-2d749d32dbad
+@pedidoId = p0000000-0000-0000-0000-000000000001
+@direccionId = d0000000-0000-0000-0000-000000000001
+@conversacionId = 7daaa1f4-0b43-4f6d-b902-c20c2c615aa7
+@reservaId = c9c96bd8-dd1f-47e0-aefc-439b6bef1dac
+@productoId = 79fd6b06-b1f1-4237-9e52-1578bac53a07
+@telefonoCliente = /
+
+# ==============================================================================
+# I. ENDPOINTS DEL SERVIDOR DE COCINA (PUERTO 3001)
+# ==============================================================================
+
+### 1.1 Obtener todos los pedidos del día en cocina
+GET {{baseUrlKitchen}}/pedidos
 Accept: application/json
 
 ###
 
-### 2. Obtener un pedido específico (getOne)
-GET {{baseUrl}}/{{pedidoId}}
+### 1.2 Obtener un pedido específico por ID
+GET {{baseUrlKitchen}}/pedidos/{{pedidoId}}
 Accept: application/json
 
 ###
 
-### 3. Actualizar estado y tipo de un pedido (PATCH dinámico)
-PATCH {{baseUrl}}/{{pedidoId}}
+### 1.3 Crear pedido de prueba (para testing visual rápido)
+POST {{baseUrlKitchen}}/pedidos/test-create
+Content-Type: application/json
+
+###
+
+### 1.4 Actualizar estado de un pedido (PATCH dinámico)
+PATCH {{baseUrlKitchen}}/pedidos/{{pedidoId}}
 Content-Type: application/json
 
 {
-  "estado": "entregado",
-  "tipo": "delivery"
+  "estado": "en_preparacion"
 }
 
 ###
 
-### 4. Eliminar un pedido
-DELETE {{baseUrl}}/{{pedidoId}}
+### 1.5 Eliminar un pedido de la base de datos
+DELETE {{baseUrlKitchen}}/pedidos/{{pedidoId}}
 Accept: application/json
 
 ###
 
-### 5. Probar Server-Sent Events (SSE)
-# Nota: SSE se queda "colgado" escuchando eventos, 
-# puedes cancelarlo manualmente en VS Code.
-GET {{baseUrl}}/stream
+### 1.6 Conectarse a Server-Sent Events (SSE) para tiempo real
+# Nota: SSE se queda "colgado" escuchando eventos en tiempo real.
+# Puedes cancelarlo manualmente en VS Code.
+GET {{baseUrlKitchen}}/pedidos/stream
 Accept: text/event-stream
+
+###
+
+### 1.7 Obtener menú completo de un restaurante (ordenado por categorías)
+GET {{baseUrlKitchen}}/menu/{{restauranteId}}
+Accept: application/json
+
+###
+
+### 1.8 Obtener productos marcados como "no disponibles" (agotados)
+GET {{baseUrlKitchen}}/productos/no-disponibles/{{restauranteId}}
+Accept: application/json
+
+###
+
+### 1.9 Cambiar la disponibilidad de un producto (Activar / Desactivar)
+# Nota: Este endpoint usa el ID del producto y cambia dinámicamente su campo 'activo'
+PATCH {{baseUrlKitchen}}/productos/{{productoId}}/disponibilidad
+Content-Type: application/json
+
+{
+  "activo": false
+}
+
+###
+
+### 1.10 Buscar información detallada de un producto por nombre o ID
+GET {{baseUrlKitchen}}/productos/buscar/{{restauranteId}}?q=Pizza
+Accept: application/json
+
+###
+
+### 1.11 Listar reservas con filtros (Panel Admin)
+GET {{baseUrlKitchen}}/reservas?restaurante_id={{restauranteId}}&estado=pendiente
+Accept: application/json
+
+###
+
+### 1.12 Notificación interna de webhook (Llamado desde n8n-server a cocina)
+POST {{baseUrlKitchen}}/internal/webhook-notify
+Content-Type: application/json
+
+{
+  "tipo": "NUEVO_PEDIDO",
+  "pedido_id": "{{pedidoId}}"
+}
+
+
+# ==============================================================================
+# II. ENDPOINTS DEL SERVIDOR WEBHOOK N8N (PUERTO 3002)
+# ==============================================================================
+
+### 2.1 Webhook: Recibir nuevo pedido desde Bot n8n
+# Lógica: Valida payload, crea/asocia cliente, conversacion, dirección, calcula total real y avisa a cocina
+POST {{baseUrlN8n}}/pedidos
+Content-Type: application/json
+
+{
+  "restaurante_id": "{{restauranteId}}",
+  "telefono_cliente": "{{telefonoCliente}}",
+  "nombre_cliente": "Isaac",
+  "apellidos_cliente": "Perez",
+  "datos": {
+    "tipo": "delivery",
+    "metodo_pago": "efectivo",
+    "direccion_texto": "Av. Reforma 123, Colonia Centro",
+    "referencias": "Portón rojo, frente al parque",
+    "productos": [
+      {
+        "nombre": "Pizza Margherita",
+        "cantidad": 2,
+        "notas": "Sin albahaca",
+        "modificadores": [
+          {
+            "nombre": "Extra Queso",
+            "cantidad": 1
+          }
+        ]
+      }
+    ]
+  }
+}
+
+###
+
+### 2.2 Webhook: Actualizar pedido existente desde Bot n8n (Modificación WhatsApp)
+# Solo permitido en pedidos con estado 'pendiente' o 'confirmado'
+PATCH {{baseUrlN8n}}/pedidos/{{pedidoId}}
+Content-Type: application/json
+
+{
+  "datos": {
+    "tipo": "recoger",
+    "metodo_pago": "transferencia",
+    "productos": [
+      {
+        "nombre": "Pizza Margherita",
+        "cantidad": 1,
+        "notas": "Bien tostada"
+      }
+    ]
+  }
+}
+
+###
+
+### 2.3 Clientes: Buscar o crear cliente conversacional
+POST {{baseUrlN8n}}/clientes/find-or-create
+Content-Type: application/json
+
+{
+  "restaurante_id": "{{restauranteId}}",
+  "telefono": "{{telefonoCliente}}",
+  "nombre": "Isaac",
+  "apellidos": "Perez"
+}
+
+###
+
+### 2.4 Clientes: Obtener cliente por teléfono
+GET {{baseUrlN8n}}/clientes/{{restauranteId}}/telefono/{{telefonoCliente}}
+Accept: application/json
+
+###
+
+### 2.5 Clientes: Obtener direcciones registradas de un cliente
+# Devuelve el listado de direcciones y destaca la "direccionMasUsada" según compras anteriores
+GET {{baseUrlN8n}}/clientes/{{clienteId}}/direcciones
+Accept: application/json
+
+###
+
+### 2.6 Clientes: Agregar nueva dirección de envío
+POST {{baseUrlN8n}}/clientes/{{clienteId}}/direcciones
+Content-Type: application/json
+
+{
+  "restaurante_id": "{{restauranteId}}",
+  "direccion": "Calle Falsa 123",
+  "referencias": "Esquina con Av. Siempre Viva",
+  "latitude": "19.432608",
+  "longitude": "-99.133209",
+  "alias": "Trabajo"
+}
+
+###
+
+### 2.7 Clientes: Marcar dirección como predeterminada
+PATCH {{baseUrlN8n}}/clientes/{{clienteId}}/direcciones/{{direccionId}}/predeterminada
+Content-Type: application/json
+
+###
+
+### 2.8 Conversaciones: Obtener o crear conversación de WhatsApp activa
+POST {{baseUrlN8n}}/conversaciones/get-or-create
+Content-Type: application/json
+
+{
+  "restaurante_id": "{{restauranteId}}",
+  "cliente_id": "{{clienteId}}"
+}
+
+###
+
+### 2.9 Conversaciones: Agregar mensaje al chat
+POST {{baseUrlN8n}}/conversaciones/mensajes
+Content-Type: application/json
+
+{
+  "restaurante_id": "{{restauranteId}}",
+  "cliente_id": "{{clienteId}}",
+  "remitente": "cliente",
+  "resumen": "Quiero saber si tienen envío a domicilio disponible",
+  "metadata": {
+    "platform": "whatsapp"
+  }
+}
+
+###
+
+### 2.10 Conversaciones: Obtener historial activo para la IA (LLM prompt)
+GET {{baseUrlN8n}}/conversaciones/{{restauranteId}}/{{clienteId}}/historial?limite=15
+Accept: application/json
+
+###
+
+### 2.11 Conversaciones: Cerrar conversación de forma manual
+PATCH {{baseUrlN8n}}/conversaciones/{{conversacionId}}/cerrar
+Content-Type: application/json
+
+###
+
+### 2.12 Conversaciones: Buscar un mensaje por filtro
+GET {{baseUrlN8n}}/conversaciones/{{conversacionId}}/mensajes/buscar?texto=envío&remitente=cliente
+Accept: application/json
+
+###
+
+### 2.13 Contexto: Obtener el contexto unificado para el Prompt de la IA (Llamada todo-en-uno)
+# Devuelve: info del cliente, productos agotados, historial de chat y datos de la conversación en un solo request
+GET {{baseUrlN8n}}/contexto/{{restauranteId}}/{{telefonoCliente}}
+Accept: application/json
+
+###
+
+### 2.14 Reservas: Crear nueva reserva (desde Bot n8n)
+POST {{baseUrlN8n}}/reservas
+Content-Type: application/json
+
+{
+  "restaurante_id": "{{restauranteId}}",
+  "cliente_id": "{{clienteId}}",
+  "fecha": "2026-08-15",
+  "hora": "20:00:00",
+  "num_personas": 4,
+  "notas": "Mesa cerca de la ventana, por favor"
+}
+
+###
+
+### 2.15 Reservas: Obtener la última reserva de un cliente por teléfono
+GET {{baseUrlN8n}}/reservas/buscar/ultima?restaurante_id={{restauranteId}}&telefono={{telefonoCliente}}
+Accept: application/json
+
+###
+
+### 2.16 Reservas: Modificar reserva existente
+# Regla: Debe hacerse con al menos 5 horas de anticipación
+PATCH {{baseUrlN8n}}/reservas/{{reservaId}}
+Content-Type: application/json
+
+{
+  "num_personas": 5,
+  "notas": "Cambiamos a 5 personas y pedimos silla para bebé"
+}
