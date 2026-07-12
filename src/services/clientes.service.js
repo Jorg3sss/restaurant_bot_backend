@@ -80,47 +80,66 @@ class ClientesService {
    */
   async findDirections(clienteId) {
     const direcciones = await prisma.direccion.findMany({
-      where: { cliente_id: clienteId }
+      where: { cliente_id: clienteId },
+      orderBy: { id: 'desc' } // Para tener un orden consistente por defecto
     });
 
     if (direcciones.length === 0) {
-      return {
-        direcciones: [],
-        direccionMasUsada: null
-      };
+      return { direcciones: [], direccionMasUsada: null };
     }
 
-    // Buscar en los pedidos cuál es la dirección más frecuente
-    const pedidosAgrupados = await prisma.pedido.groupBy({
-      by: ['direccion_id'],
-      where: {
-        cliente_id: clienteId,
-        direccion_id: { not: null }
-      },
-      _count: {
-        direccion_id: true
-      },
-      orderBy: {
-        _count: {
-          direccion_id: 'desc'
-        }
-      },
-      take: 1
+    // 1. Si hay alguna explícitamente marcada como predeterminada, usar esa.
+    const predeterminadaExplicit = direcciones.find(d => d.predeterminada === true);
+    if (predeterminadaExplicit) {
+      return { direcciones, direccionMasUsada: predeterminadaExplicit };
+    }
+
+    // 2. Si no, buscar la dirección con más pedidos
+    const pedidos = await prisma.pedido.findMany({
+      where: { cliente_id: clienteId, direccion_id: { not: null } },
+      orderBy: { created_at: 'desc' }, // Ordenar por fecha para desempatar fácilmente
+      select: { direccion_id: true, created_at: true }
     });
 
-    let direccionMasUsada = null;
-    if (pedidosAgrupados.length > 0) {
-      const direccionIdFrecuente = pedidosAgrupados[0].direccion_id;
-      direccionMasUsada = direcciones.find(d => d.id === direccionIdFrecuente);
-    } else {
-      // Si tiene direcciones pero no pedidos, devolver la predeterminada o la primera
-      direccionMasUsada = direcciones.find(d => d.predeterminada) || direcciones[0];
+    if (pedidos.length === 0) {
+      // Si no hay pedidos, devolver la última dirección insertada
+      return { direcciones, direccionMasUsada: direcciones[0] };
     }
 
-    return {
-      direcciones,
-      direccionMasUsada
-    };
+    // Conteo de pedidos por dirección
+    const counts = {};
+    for (const pedido of pedidos) {
+      const dirId = pedido.direccion_id;
+      if (!counts[dirId]) {
+        counts[dirId] = { count: 0, last_used: pedido.created_at };
+      }
+      counts[dirId].count++;
+    }
+
+    let maxCount = -1;
+    let mostUsedId = null;
+    let mostUsedDate = null;
+
+    for (const [dirId, stats] of Object.entries(counts)) {
+      if (stats.count > maxCount) {
+        maxCount = stats.count;
+        mostUsedId = dirId;
+        mostUsedDate = stats.last_used;
+      } else if (stats.count === maxCount) {
+        // Desempate: la última usada
+        if (stats.last_used > mostUsedDate) {
+          mostUsedId = dirId;
+          mostUsedDate = stats.last_used;
+        }
+      }
+    }
+
+    let direccionMasUsada = direcciones.find(d => d.id === mostUsedId);
+    
+    // Fallback por si la dirección del pedido fue eliminada
+    if (!direccionMasUsada) direccionMasUsada = direcciones[0];
+
+    return { direcciones, direccionMasUsada };
   }
 
   /**
@@ -131,8 +150,8 @@ class ClientesService {
     const direccionExistente = await prisma.direccion.findFirst({
       where: {
         cliente_id: clienteId,
-        direccion: data.direccion,
-        referencias: data.referencias || null
+        direccion: data.direccion || "",
+        referencias: data.referencias
       }
     });
 
@@ -145,8 +164,8 @@ class ClientesService {
       data: {
         restaurante_id: restauranteId,
         cliente_id: clienteId,
-        direccion: data.direccion,
-        referencias: data.referencias || null,
+        direccion: data.direccion || "",
+        referencias: data.referencias,
         latitude: data.latitude != null ? String(data.latitude) : null,
         longitude: data.longitude != null ? String(data.longitude) : null,
         alias: data.alias || 'Casa',

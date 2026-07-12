@@ -76,6 +76,36 @@ class N8nController {
       });
     }
   }
+
+  // PATCH /api/webhooks/pedidos/:id/cancelar
+  async cancelarPedido(req, res) {
+    try {
+      const { id } = req.params;
+      const payload = req.body || {};
+      const motivo = payload.motivo || null;
+
+      const pedidoCancelado = await pedidosN8nService.cancelarPedido(id, motivo);
+
+      // Notificar a la Cocina
+      try {
+        await axios.post('http://localhost:3001/api/internal/webhook-notify', {
+          tipo: 'PEDIDO_CANCELADO',
+          pedido_id: pedidoCancelado.id
+        });
+      } catch (notifyErr) {
+        console.error('⚠️ No se pudo notificar a la cocina', notifyErr.message);
+      }
+
+      return res.json({ ok: true, pedido: pedidoCancelado });
+    } catch (error) {
+      console.error('[Webhook N8N Cancelar Error]', error.message);
+      return res.status(400).json({
+        ok: false,
+        error: 'ERROR_CANCELACION',
+        message: error.message
+      });
+    }
+  }
 }
 
 module.exports = new N8nController();

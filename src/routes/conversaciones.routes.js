@@ -11,6 +11,9 @@ router.post('/mensajes', conversacionesController.agregarMensaje);
 // GET /api/webhooks/conversaciones/:restId/:clienteId/historial
 router.get('/:restId/:clienteId/historial', conversacionesController.getHistorial);
 
+// GET /api/webhooks/conversaciones/:restId/activas/count
+router.get('/:restId/activas/count', conversacionesController.contarActivas);
+
 // PATCH /api/webhooks/conversaciones/:id/cerrar
 router.patch('/:id/cerrar', conversacionesController.cerrar);
 

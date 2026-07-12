@@ -53,26 +53,7 @@ class ReservasController {
     }
   }
 
-  /**
-   * PATCH /api/reservas/:id/estado
-   * Cambiar estado de una reserva (usado por el panel admin)
-   */
-  async cambiarEstado(req, res) {
-    try {
-      const { id } = req.params;
-      const { estado } = req.body;
 
-      if (!estado) {
-        return res.status(400).json({ ok: false, error: 'DATOS_INCOMPLETOS', message: 'Falta el estado' });
-      }
-
-      const reserva = await reservasService.cambiarEstado(id, estado);
-      return res.json({ ok: true, reserva });
-    } catch (error) {
-      console.error('[Reservas Error]', error.message);
-      return res.status(400).json({ ok: false, error: 'TRANSICION_INVALIDA', message: error.message });
-    }
-  }
 
   /**
    * GET /api/webhooks/reservas/buscar/ultima

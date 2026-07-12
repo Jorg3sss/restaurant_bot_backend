@@ -4,20 +4,19 @@ class ProductosService {
   /**
    * Verifica si un producto está disponible en el restaurante por nombre.
    */
-  async verificarDisponibilidadProducto(restauranteId, nombreProducto) {
-    const productoDb = await prisma.producto.findFirst({
-      where: {
-        restaurante_id: restauranteId,
-        nombre: {
-          equals: nombreProducto,
-          mode: 'insensitive'
-        },
-        activo: true
-      }
-    });
+  async verificarDisponibilidadProducto(restauranteId, identificador) {
+    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identificador);
+    const where = { restaurante_id: restauranteId, activo: true };
+    if (isUUID) {
+      where.id = identificador;
+    } else {
+      where.nombre = { equals: identificador, mode: 'insensitive' };
+    }
+
+    const productoDb = await prisma.producto.findFirst({ where });
 
     if (!productoDb) {
-      throw new Error(`Producto no disponible o no encontrado: ${nombreProducto}`);
+      throw new Error(`Producto no disponible o no encontrado: ${identificador}`);
     }
 
     return productoDb;
@@ -26,20 +25,19 @@ class ProductosService {
   /**
    * Verifica si un modificador (extra) está disponible para un producto específico.
    */
-  async verificarDisponibilidadModificador(productoId, nombreModificador) {
-    const modificadorDb = await prisma.producto_modificador.findFirst({
-      where: {
-        producto_id: productoId,
-        nombre: {
-          equals: nombreModificador,
-          mode: 'insensitive'
-        },
-        activo: true
-      }
-    });
+  async verificarDisponibilidadModificador(productoId, identificador) {
+    const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identificador);
+    const where = { producto_id: productoId, activo: true };
+    if (isUUID) {
+      where.id = identificador;
+    } else {
+      where.nombre = { equals: identificador, mode: 'insensitive' };
+    }
+
+    const modificadorDb = await prisma.producto_modificador.findFirst({ where });
 
     if (!modificadorDb) {
-      console.warn(`Modificador no encontrado o inactivo: ${nombreModificador}`);
+      console.warn(`Modificador no encontrado o inactivo: ${identificador}`);
       return null;
     }
 
@@ -67,7 +65,9 @@ class ProductosService {
       }
 
       // 1. Verificar disponibilidad del producto
-      const productoDb = await this.verificarDisponibilidadProducto(restauranteId, prodIA.nombre);
+      const identifier = prodIA.producto_id || prodIA.nombre;
+      if (!identifier) throw new Error("Falta producto_id o nombre en el producto");
+      const productoDb = await this.verificarDisponibilidadProducto(restauranteId, identifier);
 
       let precioUnitario = parseFloat(productoDb.precio);
       let subtotalLinea = precioUnitario * prodIA.cantidad;
@@ -82,7 +82,10 @@ class ProductosService {
             continue; // Ignorar extras con cantidad inválida
           }
 
-          const modificadorDb = await this.verificarDisponibilidadModificador(productoDb.id, modIA.nombre);
+          const modIdentifier = modIA.producto_modificador_id || modIA.nombre;
+          if (!modIdentifier) continue;
+
+          const modificadorDb = await this.verificarDisponibilidadModificador(productoDb.id, modIdentifier);
 
           if (!modificadorDb) {
             continue; // Ignorar si no existe o no está activo

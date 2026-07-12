@@ -88,20 +88,7 @@ class ReservasService {
     });
   }
 
-  /**
-   * Cambiar el estado de una reserva.
-   */
-  async cambiarEstado(id, estado) {
-    const estadosValidos = ['pendiente', 'confirmada', 'cancelada', 'completada'];
-    if (!estadosValidos.includes(estado)) {
-      throw new Error(`Estado inválido. Estados permitidos: ${estadosValidos.join(', ')}`);
-    }
 
-    return prisma.reserva.update({
-      where: { id },
-      data: { estado }
-    });
-  }
 
   /**
    * Listar reservas con filtros.
@@ -162,28 +149,40 @@ class ReservasService {
       throw new Error('Reserva no encontrada');
     }
 
-    // Calcular horas restantes para la reserva
-    const fechaDateStr = reserva.fecha.toISOString().split('T')[0];
-    const horaTimeStr = reserva.hora.toISOString().split('T')[1].substring(0, 8);
-    
-    const fechaReserva = new Date(`${fechaDateStr}T${horaTimeStr}`);
-    const ahora = new Date();
-    
-    // Diferencia en horas
-    const diffHoras = (fechaReserva - ahora) / (1000 * 60 * 60);
-
-    if (diffHoras < 5) {
-      throw new Error('No se puede modificar la reserva. Debe hacerse con al menos 5 horas de anticipación y no puede estar en el pasado.');
-    }
-
     // Extraemos solo los campos permitidos para actualizar
-    const { fecha, hora, num_personas, notas, mesa_id } = data;
+    const { fecha, hora, num_personas, notas, mesa_id, estado } = data;
+
+    // Solo aplicar la regla de 5 horas si se intentan cambiar datos sensibles
+    const modificaDatosSensibles = fecha || hora || num_personas || mesa_id;
+
+    if (modificaDatosSensibles) {
+      // Calcular horas restantes para la reserva
+      const fechaDateStr = reserva.fecha.toISOString().split('T')[0];
+      const horaTimeStr = reserva.hora.toISOString().split('T')[1].substring(0, 8);
+      
+      const fechaReserva = new Date(`${fechaDateStr}T${horaTimeStr}`);
+      const ahora = new Date();
+      
+      // Diferencia en horas
+      const diffHoras = (fechaReserva - ahora) / (1000 * 60 * 60);
+
+      if (diffHoras < 5) {
+        throw new Error('No se puede modificar fecha/hora/mesa/personas de la reserva con menos de 5 horas de anticipación.');
+      }
+    }
     const updateData = {};
     if (fecha) updateData.fecha = new Date(fecha);
     if (hora) updateData.hora = new Date(`1970-01-01T${hora}Z`); // Depende de cómo venga de n8n
     if (num_personas) updateData.num_personas = num_personas;
     if (notas !== undefined) updateData.notas = notas;
     if (mesa_id) updateData.mesa_id = mesa_id;
+    if (estado) {
+      const estadosValidos = ['pendiente', 'confirmada', 'cancelada', 'completada'];
+      if (!estadosValidos.includes(estado)) {
+        throw new Error(`Estado inválido. Estados permitidos: ${estadosValidos.join(', ')}`);
+      }
+      updateData.estado = estado;
+    }
     
     updateData.updated_at = new Date();
 

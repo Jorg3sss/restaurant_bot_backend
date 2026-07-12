@@ -66,10 +66,10 @@ class ClientesController {
       const { clienteId } = req.params;
       const { restaurante_id, ...data } = req.body;
 
-      if (!restaurante_id || !data.direccion) {
+      if (!restaurante_id || !data.referencias) {
         return res.status(400).json({
           ok: false, error: 'DATOS_INCOMPLETOS',
-          message: 'Faltan campos requeridos (restaurante_id, direccion)'
+          message: 'Faltan campos requeridos (restaurante_id, referencias)'
         });
       }
 

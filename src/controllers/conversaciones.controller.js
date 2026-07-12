@@ -67,6 +67,20 @@ class ConversacionesController {
   }
 
   /**
+   * GET /api/webhooks/conversaciones/:restId/activas/count
+   */
+  async contarActivas(req, res) {
+    try {
+      const { restId } = req.params;
+      const activas = await conversacionesService.contarConversacionesActivas(restId);
+      return res.json({ ok: true, activas });
+    } catch (error) {
+      console.error('[Contar Activas Error]', error.message);
+      return res.status(500).json({ ok: false, error: 'ERROR_INTERNO', message: error.message });
+    }
+  }
+
+  /**
    * PATCH /api/webhooks/conversaciones/:id/cerrar
    */
   async cerrar(req, res) {

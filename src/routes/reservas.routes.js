@@ -10,8 +10,7 @@ router.get('/', reservasController.listarReservas);
 // usando el mismo controlador pero bajo la ruta /api/webhooks/reservas
 router.post('/', reservasController.crearReserva);
 
-// PATCH /api/reservas/:id/estado
-router.patch('/:id/estado', reservasController.cambiarEstado);
+
 
 // GET /api/reservas/buscar/ultima (Montada bajo webhooks en n8n-server)
 router.get('/buscar/ultima', reservasController.buscarUltimaReserva);
