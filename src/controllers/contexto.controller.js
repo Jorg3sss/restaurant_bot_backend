@@ -1,6 +1,7 @@
 const clientesService = require('../services/clientes.service');
 const conversacionesService = require('../services/conversaciones.service');
 const productosService = require('../services/productos.service');
+const reservasService = require('../services/reservas.service');
 
 class ContextoController {
   /**
@@ -29,11 +30,12 @@ class ContextoController {
 
       const clienteId = cliente.id;
 
-      // Ejecutar las 3 consultas en paralelo para máxima velocidad
-      const [historial, productosNoDisponibles, conversacion] = await Promise.all([
+      // Ejecutar las 4 consultas en paralelo para máxima velocidad
+      const [historial, productosNoDisponibles, conversacion, ultimaReserva] = await Promise.all([
         conversacionesService.getHistorialActivo(restauranteId, clienteId),
         productosService.obtenerProductosNoDisponibles(restauranteId),
-        conversacionesService.getOrCreateActiveConversacion(restauranteId, clienteId)
+        conversacionesService.getOrCreateActiveConversacion(restauranteId, clienteId),
+        reservasService.buscarUltimaReservaPorTelefono(restauranteId, telefono)
       ]);
 
       const now = new Date();
@@ -48,6 +50,7 @@ class ContextoController {
           restaurante_id: restauranteId,
           conversacion_id: conversacion.id,
           productos_no_disponibles: productosNoDisponibles.map(p => p.nombre),
+          reserva_activa: ultimaReserva.mensaje === 'Reserva encontrada' ? ultimaReserva : null,
           dia_semana: dias[now.getDay()],
           hora_actual: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
           historial: historial.map(m => ({
