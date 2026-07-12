@@ -12,6 +12,9 @@ router.get('/stream', pedidosController.conectarSSE);
 // Obtener un pedido específico
 router.get('/:id', pedidosController.obtenerUnPedido);
 
+// Crear pedido de prueba para la UI
+router.post('/test-create', pedidosController.crearPedidoPrueba);
+
 // Actualizar un pedido dinámicamente (incluyendo estado)
 router.patch('/:id', pedidosController.actualizarPedido);
 

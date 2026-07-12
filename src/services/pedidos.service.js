@@ -17,6 +17,7 @@ class PedidosService {
         pedido_detalle: {
           include: {
             producto: true,
+            pedido_detalle_modificador: true
           }
         }
       },
@@ -43,7 +44,8 @@ class PedidosService {
         cantidad: pd.cantidad,
         notas: pd.notas,
         precio_unitario: pd.precio_unitario,
-        subtotal: pd.subtotal
+        subtotal: pd.subtotal,
+        extras: pd.pedido_detalle_modificador ? pd.pedido_detalle_modificador.map(m => m.nombre_historico) : []
       }))
     }));
   }
@@ -53,7 +55,12 @@ class PedidosService {
       where: { id: pedidoId },
       include: {
         cliente: true,
-        pedido_detalle: { include: { producto: true } }
+        pedido_detalle: { 
+          include: { 
+            producto: true,
+            pedido_detalle_modificador: true
+          } 
+        }
       }
     });
     
@@ -69,7 +76,8 @@ class PedidosService {
         cantidad: pd.cantidad,
         notas: pd.notas,
         precio_unitario: pd.precio_unitario,
-        subtotal: pd.subtotal
+        subtotal: pd.subtotal,
+        extras: pd.pedido_detalle_modificador ? pd.pedido_detalle_modificador.map(m => m.nombre_historico) : []
       }))
     };
   }
@@ -115,6 +123,54 @@ class PedidosService {
     } catch (err) {
       throw new Error('Pedido no encontrado');
     }
+  }
+
+  async createTestPedido() {
+    const restaurante = await prisma.restaurante.findFirst();
+    const cliente = await prisma.cliente.findFirst();
+    const producto = await prisma.producto.findFirst();
+
+    const p = await prisma.pedido.create({
+      data: {
+        restaurante_id: restaurante.id,
+        estado: 'pendiente',
+        tipo: 'recoger',
+        numero_pedido: Math.floor(Math.random() * 1000) + 1,
+        subtotal: 150.00,
+        total: 150.00,
+        metodo_pago: 'efectivo',
+        cliente_id: cliente.id,
+        pedido_detalle: {
+          create: [
+            {
+              restaurante_id: restaurante.id,
+              producto_id: producto.id,
+              cantidad: 2,
+              precio_unitario: 75.00,
+              subtotal: 150.00,
+              notas: "Bien caliente y sin cebolla",
+              pedido_detalle_modificador: {
+                create: [
+                  {
+                    restaurante_id: restaurante.id,
+                    nombre_historico: "Extra Queso",
+                    precio_cobrado: 15.00,
+                    cantidad: 1
+                  },
+                  {
+                    restaurante_id: restaurante.id,
+                    nombre_historico: "Extra Habanero",
+                    precio_cobrado: 5.00,
+                    cantidad: 1
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    });
+    return this.getOne(p.id);
   }
 }
 

@@ -1,0 +1,70 @@
+const clientesService = require('../services/clientes.service');
+const conversacionesService = require('../services/conversaciones.service');
+const productosService = require('../services/productos.service');
+const reservasService = require('../services/reservas.service');
+
+class ContextoController {
+  /**
+   * GET /api/webhooks/contexto/:restauranteId/:telefono
+   * Endpoint compuesto: devuelve todo el contexto que necesita la IA en un solo request.
+   */
+  async obtenerContexto(req, res) {
+    try {
+      const { restauranteId, telefono } = req.params;
+      const prisma = require('../lib/prisma');
+
+      // Buscar cliente por teléfono o crearlo si no existe
+      let cliente = await prisma.cliente.findFirst({
+        where: { restaurante_id: restauranteId, telefono }
+      });
+
+      if (!cliente) {
+        cliente = await prisma.cliente.create({
+          data: {
+            restaurante_id: restauranteId,
+            telefono: telefono,
+            nombre: 'Cliente' // Por defecto
+          }
+        });
+      }
+
+      const clienteId = cliente.id;
+
+      // Ejecutar las 4 consultas en paralelo para máxima velocidad
+      const [historial, productosNoDisponibles, conversacion, ultimaReserva] = await Promise.all([
+        conversacionesService.getHistorialActivo(restauranteId, clienteId),
+        productosService.obtenerProductosNoDisponibles(restauranteId),
+        conversacionesService.getOrCreateActiveConversacion(restauranteId, clienteId),
+        reservasService.buscarUltimaReservaPorTelefono(restauranteId, telefono)
+      ]);
+
+      const now = new Date();
+      const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+      return res.json({
+        ok: true,
+        contexto: {
+          cliente_nombre: cliente ? `${cliente.nombre || ''} ${cliente.apellidos || ''}`.trim() : 'Cliente',
+          cliente_telefono: cliente?.telefono || '',
+          cliente_id: clienteId,
+          restaurante_id: restauranteId,
+          conversacion_id: conversacion.id,
+          productos_no_disponibles: productosNoDisponibles.map(p => p.nombre),
+          reserva_activa: ultimaReserva.mensaje === 'Reserva encontrada' ? ultimaReserva : null,
+          dia_semana: dias[now.getDay()],
+          hora_actual: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+          historial: historial.map(m => ({
+            remitente: m.remitente,
+            resumen: m.resumen,
+            created_at: m.created_at
+          }))
+        }
+      });
+    } catch (error) {
+      console.error('[Contexto Error]', error.message);
+      return res.status(500).json({ ok: false, error: 'ERROR_INTERNO', message: error.message });
+    }
+  }
+}
+
+module.exports = new ContextoController();

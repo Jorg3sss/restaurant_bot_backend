@@ -72,6 +72,17 @@ class PedidosController {
       next(error);
     }
   }
+
+  // POST /api/pedidos/test-create
+  async crearPedidoPrueba(req, res, next) {
+    try {
+      const nuevoPedido = await pedidosService.createTestPedido();
+      sseService.broadcast('pedido_actualizado', nuevoPedido);
+      res.json({ ok: true, data: nuevoPedido });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 module.exports = new PedidosController();

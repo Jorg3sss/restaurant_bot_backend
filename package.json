@@ -3,7 +3,11 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node src/server.js",
+    "start:kitchen": "node src/server.js",
+    "start:n8n": "node src/n8n-server.js",
+    "dev:kitchen": "nodemon src/server.js",
+    "dev:n8n": "nodemon src/n8n-server.js"
   },
   "keywords": [],
   "author": "",
@@ -11,12 +15,14 @@
   "description": "",
   "dependencies": {
     "@prisma/client": "^5.22.0",
+    "axios": "^1.18.1",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "pg": "^8.22.0"
   },
   "devDependencies": {
+    "nodemon": "^3.1.14",
     "prisma": "^5.22.0"
   }
 }
