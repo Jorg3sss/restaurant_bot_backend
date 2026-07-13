@@ -2,9 +2,21 @@ const prisma = require('../config/db');
 
 class PedidosService {
   async getPedidosDelDia() {
-    // Obtenemos inicio del día de hoy
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    // Obtenemos inicio del día de hoy en hora de Mérida, Yucatán
+    const convertToCST = (date) => {
+      const localOffset = date.getTimezoneOffset();
+      const cstOffset = 360;
+      return new Date(date.getTime() + (localOffset - cstOffset) * 60000);
+    };
+    const currentDate = new Date();
+    const ahora = convertToCST(currentDate);
+    const dia = ahora.getDate();          // Día del mes (1-31)
+    const mes = ahora.getMonth() + 1;     // Mes (0-11, por eso sumamos 1)
+    const año = ahora.getFullYear(); 
+    const fecha = String(dia) +'-' + String(mes) +'-'+ String(año);
+
+    // El día local de Mérida comienza a las 06:00:00 UTC
+    const today = new Date(Date.UTC(año, mes - 1, dia, 6, 0, 0, 0));
 
     const pedidos = await prisma.pedido.findMany({
       where: {

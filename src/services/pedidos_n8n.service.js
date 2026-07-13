@@ -108,8 +108,20 @@ class PedidosN8nService {
 
     // 6. Determinar número de pedido diario CON TRANSACCIÓN (evita race conditions)
     const pedidoCreado = await prisma.$transaction(async (tx) => {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
+      const convertToCST = (date) => {
+        const localOffset = date.getTimezoneOffset();
+        const cstOffset = 360;
+        return new Date(date.getTime() + (localOffset - cstOffset) * 60000);
+      };
+      const currentDate = new Date();
+      const ahora = convertToCST(currentDate);
+      const dia = ahora.getDate();          // Día del mes (1-31)
+      const mes = ahora.getMonth() + 1;     // Mes (0-11, por eso sumamos 1)
+      const año = ahora.getFullYear(); 
+      const fecha = String(dia) +'-' + String(mes) +'-'+ String(año);
+
+      // El día local de Mérida comienza a las 06:00:00 UTC
+      const today = new Date(Date.UTC(año, mes - 1, dia, 6, 0, 0, 0));
 
       // Bloqueamos la fila del restaurante para evitar condiciones de carrera al crear pedidos simultáneos
       await tx.$queryRaw`

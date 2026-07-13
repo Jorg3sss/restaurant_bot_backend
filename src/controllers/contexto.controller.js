@@ -38,7 +38,18 @@ class ContextoController {
         reservasService.buscarUltimaReservaPorTelefono(restauranteId, telefono)
       ]);
 
-      const now = new Date();
+      const convertToCST = (date) => {
+        const localOffset = date.getTimezoneOffset();
+        const cstOffset = 360;
+        return new Date(date.getTime() + (localOffset - cstOffset) * 60000);
+      };
+      const currentDate = new Date();
+      const ahora = convertToCST(currentDate);
+      const dia = ahora.getDate();          // Día del mes (1-31)
+      const mes = ahora.getMonth() + 1;     // Mes (0-11, por eso sumamos 1)
+      const año = ahora.getFullYear(); 
+      const fecha = String(dia) +'-' + String(mes) +'-'+ String(año);
+
       const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
       return res.json({
@@ -51,8 +62,8 @@ class ContextoController {
           conversacion_id: conversacion.id,
           productos_no_disponibles: productosNoDisponibles.map(p => p.nombre),
           reserva_activa: ultimaReserva.mensaje === 'Reserva encontrada' ? ultimaReserva : null,
-          dia_semana: dias[now.getDay()],
-          hora_actual: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+          dia_semana: dias[ahora.getDay()],
+          hora_actual: `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`,
           historial: historial.map(m => ({
             remitente: m.remitente,
             resumen: m.resumen,

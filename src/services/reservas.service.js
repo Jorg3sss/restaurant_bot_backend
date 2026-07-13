@@ -9,8 +9,20 @@ class ReservasService {
     const { restaurante_id, cliente_id, fecha, hora, num_personas, notas, mesa_id, conversacion_id } = data;
 
     // Validación de fecha (no permitir fechas pasadas)
-    const fechaReserva = new Date(fecha + 'T' + hora);
-    if (fechaReserva < new Date()) {
+    const convertToCST = (date) => {
+      const localOffset = date.getTimezoneOffset();
+      const cstOffset = 360;
+      return new Date(date.getTime() + (localOffset - cstOffset) * 60000);
+    };
+    const currentDate = new Date();
+    const ahora = convertToCST(currentDate);
+    const dia = ahora.getDate();          // Día del mes (1-31)
+    const mes = ahora.getMonth() + 1;     // Mes (0-11, por eso sumamos 1)
+    const año = ahora.getFullYear(); 
+    const fechaActualStr = String(dia) +'-' + String(mes) +'-'+ String(año);
+
+    const fechaReserva = convertToCST(new Date(fecha + 'T' + hora));
+    if (fechaReserva < ahora) {
       throw new Error('La fecha de reserva no puede ser en el pasado.');
     }
 
@@ -160,8 +172,19 @@ class ReservasService {
       const fechaDateStr = reserva.fecha.toISOString().split('T')[0];
       const horaTimeStr = reserva.hora.toISOString().split('T')[1].substring(0, 8);
       
-      const fechaReserva = new Date(`${fechaDateStr}T${horaTimeStr}`);
-      const ahora = new Date();
+      const convertToCST = (date) => {
+        const localOffset = date.getTimezoneOffset();
+        const cstOffset = 360;
+        return new Date(date.getTime() + (localOffset - cstOffset) * 60000);
+      };
+      const currentDate = new Date();
+      const ahora = convertToCST(currentDate);
+      const dia = ahora.getDate();          // Día del mes (1-31)
+      const mes = ahora.getMonth() + 1;     // Mes (0-11, por eso sumamos 1)
+      const año = ahora.getFullYear(); 
+      const fechaActualStr = String(dia) +'-' + String(mes) +'-'+ String(año);
+
+      const fechaReserva = convertToCST(new Date(`${fechaDateStr}T${horaTimeStr}`));
       
       // Diferencia en horas
       const diffHoras = (fechaReserva - ahora) / (1000 * 60 * 60);
