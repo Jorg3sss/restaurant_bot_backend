@@ -52,7 +52,9 @@ class ReservasService {
 
         // Validar que no haya una reserva 2 horas antes o después
         for (const res of reservasMismaMesaYDia) {
-          const horaExistente = new Date(res.fecha + 'T' + res.hora);
+          const fechaStr = res.fecha instanceof Date ? res.fecha.toISOString().split('T')[0] : res.fecha.split('T')[0];
+          const horaStr = typeof res.hora === 'string' ? res.hora : res.hora.toISOString().split('T')[1].substring(0, 8);
+          const horaExistente = new Date(`${fechaStr}T${horaStr}`);
           const diffMinutos = Math.abs((fechaReserva - horaExistente) / 60000);
           if (diffMinutos < 120) {
             throw new Error(`La mesa ${mesa.numero} ya está reservada o tiene un conflicto de horario (margen de 2 horas).`);
@@ -169,8 +171,8 @@ class ReservasService {
 
     if (modificaDatosSensibles) {
       // Calcular horas restantes para la reserva
-      const fechaDateStr = reserva.fecha.toISOString().split('T')[0];
-      const horaTimeStr = reserva.hora.toISOString().split('T')[1].substring(0, 8);
+      const fechaDateStr = reserva.fecha instanceof Date ? reserva.fecha.toISOString().split('T')[0] : reserva.fecha.split('T')[0];
+      const horaTimeStr = typeof reserva.hora === 'string' ? reserva.hora : reserva.hora.toISOString().split('T')[1].substring(0, 8);
       
       const convertToCST = (date) => {
         const localOffset = date.getTimezoneOffset();
@@ -250,8 +252,8 @@ class ReservasService {
 
     return {
       mensaje: 'Reserva encontrada',
-      fecha: ultimaReserva.fecha.toISOString().split('T')[0],
-      hora: ultimaReserva.hora.toISOString().split('T')[1].substring(0,5),
+      fecha: ultimaReserva.fecha instanceof Date ? ultimaReserva.fecha.toISOString().split('T')[0] : ultimaReserva.fecha.split('T')[0],
+      hora: typeof ultimaReserva.hora === 'string' ? ultimaReserva.hora.substring(0, 5) : ultimaReserva.hora.toISOString().split('T')[1].substring(0, 5),
       estado: ultimaReserva.estado,
       num_personas: ultimaReserva.num_personas,
       reserva_id: ultimaReserva.id,
