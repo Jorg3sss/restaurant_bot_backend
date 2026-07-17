@@ -112,7 +112,9 @@ class ReservasService {
     
     const where = {};
     if (restaurante_id) where.restaurante_id = restaurante_id;
-    if (fecha) where.fecha = fecha;
+    if (fecha) {
+      where.fecha = fecha instanceof Date ? fecha : new Date(fecha);
+    }
     if (estado) where.estado = estado;
     if (cliente_id) where.cliente_id = cliente_id;
 

@@ -287,3 +287,11 @@ Content-Type: application/json
   "num_personas": 5,
   "notas": "Cambiamos a 5 personas y pedimos silla para bebé"
 }
+
+### 
+GET http://localhost:3001/api/reservas?fecha=2026-07-16
+Content-Type: application/json
+
+### 2.18
+GET {{baseUrlN8n}}/reservas?fecha=2026-07-16
+Content-Type: application/json
