@@ -262,12 +262,12 @@ POST {{baseUrlN8n}}/reservas
 Content-Type: application/json
 
 {
-  "restaurante_id": "{{restauranteId}}",
-  "cliente_id": "{{clienteId}}",
-  "fecha": "2026-08-15",
-  "hora": "20:00:00",
-  "num_personas": 4,
-  "notas": "Mesa cerca de la ventana, por favor"
+  "restaurante_id": "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+  "cliente_id": "8e50cffd-1165-43e4-9555-2d749d32dbad",
+  "fecha": "2026-07-16",
+  "hora": "22:00:00", 
+  "num_personas": 3,
+  "notas": "NA"
 }
 
 ###
