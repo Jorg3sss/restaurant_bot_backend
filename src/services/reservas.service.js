@@ -21,7 +21,7 @@ class ReservasService {
     const año = ahora.getFullYear(); 
     const fechaActualStr = String(dia) +'-' + String(mes) +'-'+ String(año);
 
-    const fechaReserva = convertToCST(new Date(fecha + 'T' + hora));
+    const fechaReserva = new Date(fecha + 'T' + hora + 'Z');
     if (fechaReserva < ahora) {
       throw new Error('La fecha de reserva no puede ser en el pasado.');
     }
@@ -188,7 +188,7 @@ class ReservasService {
       const año = ahora.getFullYear(); 
       const fechaActualStr = String(dia) +'-' + String(mes) +'-'+ String(año);
 
-      const fechaReserva = convertToCST(new Date(`${fechaDateStr}T${horaTimeStr}`));
+      const fechaReserva = new Date(`${fechaDateStr}T${horaTimeStr}Z`);
       
       // Diferencia en horas
       const diffHoras = (fechaReserva - ahora) / (1000 * 60 * 60);

@@ -30,12 +30,13 @@ class ContextoController {
 
       const clienteId = cliente.id;
 
-      // Ejecutar las 4 consultas en paralelo para máxima velocidad
-      const [historial, productosNoDisponibles, conversacion, ultimaReserva] = await Promise.all([
+      // Ejecutar las 5 consultas en paralelo para máxima velocidad
+      const [historial, productosNoDisponibles, conversacion, ultimaReserva, direccionesData] = await Promise.all([
         conversacionesService.getHistorialActivo(restauranteId, clienteId),
         productosService.obtenerProductosNoDisponibles(restauranteId),
         conversacionesService.getOrCreateActiveConversacion(restauranteId, clienteId),
-        reservasService.buscarUltimaReservaPorTelefono(restauranteId, telefono)
+        reservasService.buscarUltimaReservaPorTelefono(restauranteId, telefono),
+        clientesService.findDirections(clienteId)
       ]);
 
       const convertToCST = (date) => {
@@ -62,6 +63,14 @@ class ContextoController {
           conversacion_id: conversacion.id,
           productos_no_disponibles: productosNoDisponibles.map(p => p.nombre),
           reserva_activa: ultimaReserva.mensaje === 'Reserva encontrada' ? ultimaReserva : null,
+          direcciones_guardadas: direccionesData.direcciones.map(d => ({
+            id: d.id,
+            direccion: d.direccion,
+            referencias: d.referencias,
+            alias: d.alias,
+            predeterminada: d.predeterminada
+          })),
+          direccion_sugerida: direccionesData.direccionMasUsada?.direccion || null,
           dia_semana: dias[ahora.getDay()],
           hora_actual: `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`,
           historial: historial.map(m => ({
