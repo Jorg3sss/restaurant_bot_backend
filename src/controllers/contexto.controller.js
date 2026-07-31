@@ -2,6 +2,7 @@ const clientesService = require('../services/clientes.service');
 const conversacionesService = require('../services/conversaciones.service');
 const productosService = require('../services/productos.service');
 const reservasService = require('../services/reservas.service');
+const pedidosN8nService = require('../services/pedidos_n8n.service');
 
 class ContextoController {
   /**
@@ -30,14 +31,25 @@ class ContextoController {
 
       const clienteId = cliente.id;
 
-      // Ejecutar las 5 consultas en paralelo para máxima velocidad
-      const [historial, productosNoDisponibles, conversacion, ultimaReserva, direccionesData] = await Promise.all([
+      // Ejecutar las consultas en paralelo para máxima velocidad
+      const [historial, productosNoDisponibles, conversacion, ultimaReserva, direccionesData, pedidosActivos] = await Promise.all([
         conversacionesService.getHistorialActivo(restauranteId, clienteId),
         productosService.obtenerProductosNoDisponibles(restauranteId),
         conversacionesService.getOrCreateActiveConversacion(restauranteId, clienteId),
         reservasService.buscarUltimaReservaPorTelefono(restauranteId, telefono),
-        clientesService.findDirections(clienteId)
+        clientesService.findDirections(clienteId),
+        pedidosN8nService.obtenerPedidosActivosCliente(clienteId)
       ]);
+
+      const pedidosPendientes = pedidosActivos
+        .filter(p => p.estado === 'pendiente')
+        .map(p => ({
+          id: p.id,
+          numero_pedido: p.numero_pedido,
+          tipo: p.tipo,
+          total: p.total,
+          productos: p.pedido_detalle.map(d => `${d.cantidad}x ${d.producto?.nombre || 'Producto'}`).join(', ')
+        }));
 
       const convertToCST = (date) => {
         const localOffset = date.getTimezoneOffset();
@@ -63,6 +75,7 @@ class ContextoController {
           conversacion_id: conversacion.id,
           productos_no_disponibles: productosNoDisponibles.map(p => p.nombre),
           reserva_activa: ultimaReserva.mensaje === 'Reserva encontrada' ? ultimaReserva : null,
+          pedidos_pendientes: pedidosPendientes,
           direcciones_guardadas: direccionesData.direcciones.map(d => ({
             id: d.id,
             direccion: d.direccion,
