@@ -16,6 +16,21 @@ class MenuController {
   }
 
   /**
+   * GET /api/productos/admin/:restauranteId
+   * Devuelve TODOS los productos (activos e inactivos) para el panel admin.
+   */
+  async obtenerMenuCompletoAdmin(req, res) {
+    try {
+      const { restauranteId } = req.params;
+      const menu = await productosService.obtenerMenuCompletoAdmin(restauranteId);
+      return res.json({ ok: true, categorias: menu });
+    } catch (error) {
+      console.error('[Menu Error]', error.message);
+      return res.status(500).json({ ok: false, error: 'ERROR_INTERNO', message: error.message });
+    }
+  }
+
+  /**
    * GET /api/productos/no-disponibles/:restauranteId
    */
   async obtenerNoDisponibles(req, res) {

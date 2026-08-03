@@ -36,10 +36,50 @@ class PedidosN8nService {
   }
 
   /**
+   * Valida que el pedido se realice dentro del horario de atención de Mérida.
+   */
+  validarHorario() {
+    const ahora = new Date();
+    const options = { timeZone: 'America/Merida', hour12: false, weekday: 'long', hour: 'numeric', minute: 'numeric' };
+    const partes = new Intl.DateTimeFormat('es-MX', options).formatToParts(ahora);
+    
+    let diaSemana, horaStr, minStr;
+    partes.forEach(p => {
+      if (p.type === 'weekday') diaSemana = p.value.toLowerCase();
+      if (p.type === 'hour') horaStr = p.value;
+      if (p.type === 'minute') minStr = p.value;
+    });
+
+    const hora = parseInt(horaStr, 10);
+    const minuto = parseInt(minStr, 10);
+
+    // Martes cerrado
+    if (diaSemana === 'martes') {
+      const err = new Error('El restaurante está cerrado los martes.');
+      err.code = 'FUERA_DE_HORARIO';
+      throw err;
+    }
+
+    // Horario: 6:00 PM (18:00) a 10:30 PM (22:30)
+    const minutosTotales = hora * 60 + minuto;
+    const inicioMinutos = 18 * 60; // 18:00
+    const finMinutos = 22 * 60 + 30; // 22:30
+
+    if (minutosTotales < inicioMinutos || minutosTotales > finMinutos) {
+      const err = new Error(`El restaurante está cerrado. El horario de atención es de 6:00 PM a 10:30 PM. (Hora actual Mérida: ${horaStr.padStart(2, '0')}:${minStr.padStart(2, '0')})`);
+      err.code = 'FUERA_DE_HORARIO';
+      throw err;
+    }
+  }
+
+  /**
    * Orquesta la creación completa de un pedido a partir del JSON crudo de n8n.
    * Usa transacción de Prisma para garantizar atomicidad.
    */
   async crearPedidoDesdeWebhook(payload) {
+    // 1. Validar horario
+    this.validarHorario();
+
     // Validar payload antes de tocar la BD
     this.validarPayload(payload);
 

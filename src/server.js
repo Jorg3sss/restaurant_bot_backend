@@ -14,14 +14,18 @@ app.use(express.static('public')); // Para servir archivos estáticos (ej. tests
 const pedidosRoutes = require('./routes/pedidos.routes');
 const menuRoutes = require('./routes/menu.routes');
 const reservasRoutes = require('./routes/reservas.routes');
+const authRoutes = require('./routes/auth.routes');
+const { verifyToken } = require('./middlewares/auth.middleware');
 const sseService = require('./services/sse.service');
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 
-app.use('/api/pedidos', pedidosRoutes);
-app.use('/api/menu', menuRoutes);
-app.use('/api/productos', menuRoutes); // Reutilizamos el router para las sub-rutas de productos
-app.use('/api/reservas', reservasRoutes);
+app.use('/api/auth', authRoutes);
+
+app.use('/api/pedidos', verifyToken, pedidosRoutes);
+app.use('/api/menu', verifyToken, menuRoutes);
+app.use('/api/productos', verifyToken, menuRoutes); // Reutilizamos el router para las sub-rutas de productos
+app.use('/api/reservas', verifyToken, reservasRoutes);
 
 // Internal route for n8n microservice notification
 app.post('/api/internal/webhook-notify', async (req, res) => {

@@ -153,6 +153,30 @@ class ProductosService {
   }
 
   /**
+   * Devuelve TODOS los productos (activos e inactivos) agrupados por categoría.
+   * Usado por el panel admin para gestionar disponibilidad.
+   */
+  async obtenerMenuCompletoAdmin(restauranteId) {
+    const categorias = await prisma.categoria.findMany({
+      where: {
+        restaurante_id: restauranteId,
+        activo: true
+      },
+      include: {
+        producto: {
+          include: {
+            producto_modificador: true
+          },
+          orderBy: { nombre: 'asc' }
+        }
+      },
+      orderBy: { orden: 'asc' }
+    });
+
+    return categorias;
+  }
+
+  /**
    * Lista de productos con activo = false.
    * Necesario para la variable `productos_no_disponibles` del AI Agent.
    */
@@ -173,7 +197,7 @@ class ProductosService {
   /**
    * Cambia el estado activo/inactivo de un producto. Para el panel admin.
    */
-  async toggleDisponibilidad(productoId) {
+  async toggleDisponibilidad(productoId, activo) {
     const producto = await prisma.producto.findUnique({
       where: { id: productoId }
     });
@@ -182,9 +206,11 @@ class ProductosService {
       throw new Error(`Producto no encontrado: ${productoId}`);
     }
 
+    const nuevoActivo = typeof activo === 'boolean' ? activo : !producto.activo;
+
     return await prisma.producto.update({
       where: { id: productoId },
-      data: { activo: !producto.activo, updated_at: new Date() }
+      data: { activo: nuevoActivo, updated_at: new Date() }
     });
   }
 

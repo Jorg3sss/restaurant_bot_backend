@@ -15,6 +15,14 @@ class ConversacionesService {
       orderBy: { created_at: 'desc' }
     });
 
+    if (conversacion) {
+      const horasInactividad = (new Date() - new Date(conversacion.updated_at)) / (1000 * 60 * 60);
+      if (horasInactividad >= 24) {
+        await this.cerrarConversacion(conversacion.id);
+        conversacion = null;
+      }
+    }
+
     if (!conversacion) {
       conversacion = await prisma.conversacion.create({
         data: {
@@ -55,12 +63,14 @@ class ConversacionesService {
   async agregarMensaje(restauranteId, clienteId, remitente, resumen, metadata = {}) {
     const conversacion = await this.getOrCreateActiveConversacion(restauranteId, clienteId);
 
+    const resumenTruncado = resumen && resumen.length > 500 ? resumen.substring(0, 497) + '...' : resumen;
+
     const nuevoMensaje = await prisma.mensaje.create({
       data: {
         restaurante_id: restauranteId,
         conversacion_id: conversacion.id,
         remitente: remitente, // 'cliente', 'bot', 'sistema'
-        resumen: resumen,
+        resumen: resumenTruncado,
         metadata: metadata
       }
     });
