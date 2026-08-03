@@ -32,13 +32,14 @@ class ContextoController {
       const clienteId = cliente.id;
 
       // Ejecutar las consultas en paralelo para máxima velocidad
-      const [historial, productosNoDisponibles, conversacion, ultimaReserva, direccionesData, pedidosActivos] = await Promise.all([
+      const [historial, productosNoDisponibles, conversacion, ultimaReserva, direccionesData, pedidosActivos, menuCompleto] = await Promise.all([
         conversacionesService.getHistorialActivo(restauranteId, clienteId),
         productosService.obtenerProductosNoDisponibles(restauranteId),
         conversacionesService.getOrCreateActiveConversacion(restauranteId, clienteId),
         reservasService.buscarUltimaReservaPorTelefono(restauranteId, telefono),
         clientesService.findDirections(clienteId),
-        pedidosN8nService.obtenerPedidosActivosCliente(clienteId)
+        pedidosN8nService.obtenerPedidosActivosCliente(clienteId),
+        productosService.obtenerMenuCompleto(restauranteId)
       ]);
 
       const pedidosPendientes = pedidosActivos
@@ -65,9 +66,24 @@ class ContextoController {
 
       const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
+      // Formatear el menú en texto estructurado para que la IA lo entienda perfectamente
+      const menuFormateado = menuCompleto.map(cat => {
+        const productos = cat.producto.map(p => {
+          let str = `- ${p.nombre}: $${p.precio}`;
+          if (p.descripcion) str += ` (${p.descripcion})`;
+          if (p.producto_modificador && p.producto_modificador.length > 0) {
+            const mods = p.producto_modificador.map(m => `${m.nombre} (+$${m.precio_adicional})`).join(', ');
+            str += ` [Extras disponibles: ${mods}]`;
+          }
+          return str;
+        }).join('\n');
+        return `### ${cat.nombre}\n${productos}`;
+      }).join('\n\n');
+
       return res.json({
         ok: true,
         contexto: {
+          menu_completo: menuFormateado,
           cliente_nombre: cliente ? `${cliente.nombre || ''} ${cliente.apellidos || ''}`.trim() : 'Cliente',
           cliente_telefono: cliente?.telefono || '',
           cliente_id: clienteId,
