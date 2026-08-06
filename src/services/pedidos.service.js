@@ -116,11 +116,11 @@ class PedidosService {
     dataToUpdate.updated_at = new Date();
 
     try {
-      const p = await prisma.pedido.update({
+      await prisma.pedido.update({
         where: { id: pedidoId },
         data: dataToUpdate
       });
-      return p;
+      return await this.getOne(pedidoId);
     } catch (err) {
       throw new Error('Pedido no encontrado o no se pudo actualizar');
     }
