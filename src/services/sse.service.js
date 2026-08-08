@@ -7,9 +7,11 @@ class SSEService {
     const headers = {
       'Content-Type': 'text/event-stream',
       'Connection': 'keep-alive',
-      'Cache-Control': 'no-cache'
+      'Cache-Control': 'no-cache',
+      'X-Accel-Buffering': 'no'
     };
     res.writeHead(200, headers);
+    if (res.flushHeaders) res.flushHeaders();
 
     const clientId = Date.now();
     const newClient = {
@@ -37,6 +39,7 @@ class SSEService {
     this.clients.forEach(client => {
       client.res.write(`event: ${event}\n`);
       client.res.write(`data: ${JSON.stringify(data)}\n\n`);
+      if (typeof client.res.flush === 'function') client.res.flush();
     });
   }
 }
