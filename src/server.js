@@ -42,7 +42,7 @@ app.post('/api/internal/webhook-notify', async (req, res) => {
       res.status(500).json({ ok: false, error: err.message });
     }
   } else {
-    res.status(400).json({ ok: false });
+    res.json({ ok: true });
   }
 });
 
