@@ -4,6 +4,10 @@ class SSEService {
   }
 
   addClient(req, res) {
+    req.socket.setTimeout(0);
+    req.socket.setNoDelay(true);
+    req.socket.setKeepAlive(true);
+
     const headers = {
       'Content-Type': 'text/event-stream',
       'Connection': 'keep-alive',
