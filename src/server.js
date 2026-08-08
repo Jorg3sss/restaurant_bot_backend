@@ -32,20 +32,8 @@ app.post('/api/internal/webhook-notify', async (req, res) => {
   const { tipo, pedido_id } = req.body;
   if (tipo === 'NUEVO_PEDIDO' && pedido_id) {
     try {
-      // Opcional: Podríamos reconsultar el pedido de la BD o simplemente emitir un evento genérico
-      const pedidoCompletado = await prisma.pedido.findUnique({
-        where: { id: pedido_id },
-        include: {
-          cliente: true,
-          direccion: true,
-          pedido_detalle: {
-            include: {
-              producto: true,
-              pedido_detalle_modificador: true
-            }
-          }
-        }
-      });
+      const pedidosService = require('./services/pedidos.service');
+      const pedidoCompletado = await pedidosService.getOne(pedido_id);
       if (pedidoCompletado) {
         sseService.broadcast('nuevo_pedido', pedidoCompletado);
       }
