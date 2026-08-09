@@ -39,6 +39,7 @@ class PedidosN8nService {
    * Valida que el pedido se realice dentro del horario de atención de Mérida.
    */
   validarHorario() {
+    
     const ahora = new Date();
     const options = { timeZone: 'America/Merida', hour12: false, weekday: 'long', hour: 'numeric', minute: 'numeric' };
     const partes = new Intl.DateTimeFormat('es-MX', options).formatToParts(ahora);
